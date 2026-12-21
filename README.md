@@ -4,7 +4,7 @@ Single-page HTML/CSS/JavaScript website hosted on GitHub Pages, with Supabase Po
 
 ## What is included
 - `index.html` — employee portal + admin panel
-- `supabase/schema.sql` — database tables, access controls and SQL functions
+- `schema.sql` — database tables, access controls and SQL functions
 - `README.md` — setup and deployment instructions
 
 ## 1. Create Supabase project
@@ -14,7 +14,7 @@ Single-page HTML/CSS/JavaScript website hosted on GitHub Pages, with Supabase Po
 
 ## 2. Create database tables and functions
 1. In Supabase, open **SQL Editor -> New query**.
-2. Open `supabase/schema.sql` from this project.
+2. Open `schema.sql` from this project.
 3. Paste the full SQL into the editor and click **Run**.
 
 The SQL creates employee, admin and assignment tables. Direct browser table access is revoked; the app uses restricted database functions (RPC).
@@ -50,7 +50,7 @@ Do not put a Supabase `service_role` key in `index.html` or GitHub.
 
 ## 5. Upload to GitHub and enable GitHub Pages
 1. Create a new GitHub repository, for example `secret-santa`.
-2. Upload `index.html`, `README.md`, and the `supabase` folder.
+2. Upload `index.html`, `README.md`, and `schema.sql`.
 3. Open repository **Settings -> Pages**.
 4. Under **Build and deployment**, choose **Deploy from a branch**.
 5. Select branch `main` and folder `/ (root)`, then save.

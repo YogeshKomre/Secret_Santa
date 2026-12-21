@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#123d2b">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎄</text></svg>">
   <title>Secret Santa | Gift Exchange</title>
   <style>
     :root{--green:#123d2b;--green2:#1e6545;--red:#b72e3c;--gold:#f1c66d;--cream:#fffaf0;--ink:#203329;--muted:#6b7b70}
@@ -64,6 +65,7 @@
       <h2>Organiser sign in</h2>
       <p class="hint">Only the authorised organiser account can manage the employee list and draw.</p>
       <form id="loginForm">
+        <label for="adminUsername">Admin username</label><input id="adminUsername" autocomplete="username" required>
         <label for="adminEmail">Admin email</label><input id="adminEmail" type="email" autocomplete="username" required>
         <label for="adminPassword">Password</label><input id="adminPassword" type="password" autocomplete="current-password" required>
         <div class="actions"><button class="primary" id="loginBtn" type="submit">Sign in</button></div>
@@ -103,21 +105,29 @@
 </main>
 
 <script type="module">
-  import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-
-  // Replace these two values with your Supabase project details.
+  // Replace these values with your Supabase project details for shared production use.
   const SUPABASE_URL = "YOUR_SUPABASE_PROJECT_URL";
   const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
-  // Create this email as the organiser account in Supabase Authentication.
-  // The admin signs in using username "fwilson" plus that account's password.
   const ADMIN_LOGIN_EMAIL = "YOUR_ADMIN_EMAIL";
 
   const configured = !SUPABASE_URL.startsWith("YOUR_") &&
     !SUPABASE_ANON_KEY.startsWith("YOUR_") &&
     !ADMIN_LOGIN_EMAIL.startsWith("YOUR_");
-  const supabase = configured ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
-  }) : null;
+  let supabase = null;
+  let demoSession = false;
+  const DEMO_EMPLOYEE_KEY = "secret-santa-demo-employees";
+  const DEMO_ASSIGNMENT_KEY = "secret-santa-demo-assignments";
+
+  if (configured) {
+    try {
+      const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+      supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+      });
+    } catch (err) {
+      say("employeeMessage", "The Supabase library could not be loaded. Check the browser connection and reload.", "error");
+    }
+  }
 
   const $ = id => document.getElementById(id);
   const say = (id, msg, type="") => { $(id).innerHTML = msg ? `<div class="notice ${type}">${msg}</div>` : ""; };
@@ -143,7 +153,7 @@
     return raw.slice(0,4)+"-"+raw.slice(4,8)+"-"+raw.slice(8,12);
   }
   function ready(){
-    if(!configured){say("employeeMessage","Setup is incomplete. Add your Supabase URL and anon key in index.html, then reload.","error");return false;}
+    if(configured && !supabase){return false;}
     return true;
   }
 
@@ -157,11 +167,20 @@
     setBusy("revealBtn",true,"Checking code…");
     try{
       const hash=await sha256(code);
-      const {data,error}=await supabase.rpc("reveal_partner",{p_code_hash:hash});
-      if(error)throw error;
-      const partner=Array.isArray(data)?data[0]:data;
-      if(!partner || !partner.partner_name) throw new Error("This code is not valid, or the organiser has not generated the draw yet.");
-      $("partnerName").textContent=partner.partner_name;
+      let partnerName;
+      if(configured){
+        const {data,error}=await supabase.rpc("reveal_partner",{p_code_hash:hash});
+        if(error)throw error;
+        const partner=Array.isArray(data)?data[0]:data;
+        partnerName=partner && partner.partner_name;
+      }else{
+        const employees=JSON.parse(localStorage.getItem(DEMO_EMPLOYEE_KEY)||"[]");
+        const assignments=JSON.parse(localStorage.getItem(DEMO_ASSIGNMENT_KEY)||"{}");
+        const giver=employees.find(employee=>employee.codeHash===hash);
+        partnerName=giver ? assignments[giver.id] : null;
+      }
+      if(!partnerName) throw new Error("This code is not valid, or the organiser has not generated the draw yet.");
+      $("partnerName").textContent=partnerName;
       $("partnerReveal").classList.remove("hidden");
       say("employeeMessage","");
     }catch(err){say("employeeMessage",escapeHtml(err.message||"Unable to reveal your partner. Please try again."),"error");}
@@ -169,37 +188,66 @@
   });
 
   async function refreshAdmin(){
-    const {data,error}=await supabase.rpc("admin_list_employees");
-    if(error)throw error;
-    const employees=data||[];
+    let employees=[];
+    if(configured){
+      const {data,error}=await supabase.rpc("admin_list_employees");
+      if(error)throw error;
+      employees=data||[];
+    }else{
+      employees=JSON.parse(localStorage.getItem(DEMO_EMPLOYEE_KEY)||"[]");
+    }
     $("employeeCount").textContent=`${employees.length} employee${employees.length===1?"":"s"}`;
     $("employeeList").innerHTML=employees.length?employees.map((x,i)=>`<div class="employee"><span><strong>${i+1}. ${escapeHtml(x.name)}</strong><br><small>Access code issued</small></span></div>`).join(""):'<p class="hint">No employees added yet.</p>';
   }
   async function syncSession(){
-    if(!supabase)return;
-    const {data:{session}}=await supabase.auth.getSession();
-    $("loginArea").classList.toggle("hidden",!!session); $("adminArea").classList.toggle("hidden",!session);
-    if(session){try{await refreshAdmin();}catch(err){say("adminMessage",escapeHtml(err.message),"error");}}
+    if(configured){
+      if(!supabase)return;
+      const {data:{session}}=await supabase.auth.getSession();
+      $("loginArea").classList.toggle("hidden",!!session); $("adminArea").classList.toggle("hidden",!session);
+      if(session){try{await refreshAdmin();}catch(err){say("adminMessage",escapeHtml(err.message),"error");}}
+    }else{
+      $("loginArea").classList.toggle("hidden",demoSession); $("adminArea").classList.toggle("hidden",!demoSession);
+      if(demoSession){try{await refreshAdmin();}catch(err){say("adminMessage",escapeHtml(err.message),"error");}}
+    }
   }
   $("loginForm").addEventListener("submit",async e=>{
     e.preventDefault(); if(!ready())return;
     setBusy("loginBtn",true,"Signing in…"); say("loginMessage","");
     try{
       if($("adminUsername").value.trim() !== "fwilson") throw new Error("Invalid admin username or password.");
-      const {error}=await supabase.auth.signInWithPassword({email:ADMIN_LOGIN_EMAIL,password:$("adminPassword").value});
-      if(error)throw error; await syncSession();
+      if(configured){
+        const {error}=await supabase.auth.signInWithPassword({email:ADMIN_LOGIN_EMAIL,password:$("adminPassword").value});
+        if(error)throw error;
+      }else{
+        if($("adminPassword").value !== "demo") throw new Error("Invalid admin username or password.");
+        if($("adminEmail").value.trim().toLowerCase() !== "admin@example.com") throw new Error("Invalid admin username or password.");
+        demoSession=true;
+        say("loginMessage","Demo mode: use fwilson / admin@example.com / demo.");
+      }
+      await syncSession();
     }catch(err){say("loginMessage",escapeHtml(err.message),"error");}
     finally{setBusy("loginBtn",false);}
   });
-  $("logoutBtn").addEventListener("click",async()=>{await supabase.auth.signOut();await syncSession();});
+  $("logoutBtn").addEventListener("click",async()=>{
+    if(configured) await supabase.auth.signOut();
+    else demoSession=false;
+    await syncSession();
+  });
   $("addForm").addEventListener("submit",async e=>{
     e.preventDefault(); if(!ready())return;
     const name=$("employeeName").value.trim(); if(!name)return;
     const code=makeCode(); const hash=await sha256(code);
     setBusy("addBtn",true,"Adding…"); say("adminMessage","");
     try{
-      const {error}=await supabase.rpc("admin_add_employee",{p_name:name,p_code_hash:hash});
-      if(error)throw error;
+      if(configured){
+        const {error}=await supabase.rpc("admin_add_employee",{p_name:name,p_code_hash:hash});
+        if(error)throw error;
+      }else{
+        const employees=JSON.parse(localStorage.getItem(DEMO_EMPLOYEE_KEY)||"[]");
+        employees.push({id:crypto.randomUUID(),name,codeHash:hash});
+        localStorage.setItem(DEMO_EMPLOYEE_KEY,JSON.stringify(employees));
+        localStorage.removeItem(DEMO_ASSIGNMENT_KEY);
+      }
       $("employeeName").value=""; $("newCode").textContent=code; $("newCodeArea").classList.remove("hidden");
       await refreshAdmin();
       say("adminMessage","Employee added. Copy and share the access code above now.");
@@ -214,14 +262,29 @@
     if(!confirm("Generate the Secret Santa draw now? This replaces any previous assignments."))return;
     setBusy("drawBtn",true,"Generating draw…");say("adminMessage","");
     try{
-      const {data,error}=await supabase.rpc("admin_generate_draw");
-      if(error)throw error;
-      say("adminMessage",`Secret Santa draw generated successfully for ${data} employees. Share each employee's access code privately.`);
+      if(configured){
+        const {data,error}=await supabase.rpc("admin_generate_draw");
+        if(error)throw error;
+        say("adminMessage",`Secret Santa draw generated successfully for ${data} employees. Share each employee's access code privately.`);
+      }else{
+        const employees=JSON.parse(localStorage.getItem(DEMO_EMPLOYEE_KEY)||"[]");
+        if(employees.length<2) throw new Error("Add at least two employees before generating the draw");
+        const shuffled=[...employees].sort(()=>Math.random()-.5);
+        const assignments={};
+        shuffled.forEach((employee,index)=>{
+          const receiver=shuffled[(index+1)%shuffled.length];
+          assignments[employee.id]=receiver.name;
+        });
+        localStorage.setItem(DEMO_ASSIGNMENT_KEY,JSON.stringify(assignments));
+        say("adminMessage",`Secret Santa draw generated successfully for ${employees.length} employees. Share each employee's access code privately.`);
+      }
     }catch(err){say("adminMessage",escapeHtml(err.message),"error");}
     finally{setBusy("drawBtn",false);}
   });
-  if(configured){supabase.auth.onAuthStateChange(()=>{syncSession();});syncSession();}
-  else{say("employeeMessage","Admin setup required: configure Supabase URL and anon key in index.html.","warn");}
+  if(configured && supabase){supabase.auth.onAuthStateChange(()=>{syncSession();});syncSession();}
+  else{
+    say("employeeMessage","Demo mode is active. Sign in to the organiser dashboard with <strong>fwilson</strong>, <strong>admin@example.com</strong>, and password <strong>demo</strong>.","warn");
+  }
 </script>
 </body>
 </html>
