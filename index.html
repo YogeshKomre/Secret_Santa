@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123d2b">
+  <title>Secret Santa | Gift Exchange</title>
+  <style>
+    :root{--green:#123d2b;--green2:#1e6545;--red:#b72e3c;--gold:#f1c66d;--cream:#fffaf0;--ink:#203329;--muted:#6b7b70}
+    *{box-sizing:border-box} body{margin:0;min-height:100vh;font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:radial-gradient(circle at 15% 10%,#e7f3e8 0,transparent 30%),linear-gradient(135deg,#f8f5e9,#e7f0e7)}
+    .snow{position:fixed;inset:0;pointer-events:none;opacity:.4;background-image:radial-gradient(#fff 1.5px,transparent 1.5px);background-size:37px 37px;animation:snow 18s linear infinite}
+    @keyframes snow{to{background-position:0 500px}}
+    header{background:linear-gradient(120deg,#0d3022,#1c6041);color:white;padding:24px 18px 32px;text-align:center;position:relative;overflow:hidden}
+    header:after{content:"";position:absolute;width:260px;height:260px;border:1px solid #ffffff18;border-radius:50%;right:-90px;top:-150px;box-shadow:0 0 0 25px #ffffff08,0 0 0 55px #ffffff06}
+    .brand{font-size:12px;letter-spacing:4px;color:#e9ce91;font-weight:800}.hero{font-family:Georgia,serif;font-size:clamp(34px,7vw,58px);margin:9px 0 5px}.sub{color:#dce9df;margin:0;font-size:14px}
+    main{width:min(960px,calc(100% - 28px));margin:-18px auto 50px;position:relative;z-index:1}
+    .tabs{display:flex;gap:8px;justify-content:center;margin-bottom:15px}.tab{border:1px solid #d6dfd5;background:white;border-radius:999px;padding:10px 18px;font-weight:750;color:var(--green);cursor:pointer}.tab.active{background:var(--red);border-color:var(--red);color:white}
+    .panel{background:#fffefa;border:1px solid #e8e3d6;border-radius:20px;padding:clamp(18px,4vw,32px);box-shadow:0 14px 45px #183c2514}
+    h2{font-family:Georgia,serif;color:var(--green);font-size:28px;margin:0 0 7px}.hint{color:var(--muted);font-size:14px;line-height:1.55;margin:0 0 22px}
+    label{display:block;font-size:13px;font-weight:800;margin:14px 0 7px;color:#315341}
+    input{width:100%;padding:13px 14px;border:1px solid #cbd8ce;border-radius:11px;background:white;font-size:16px;color:var(--ink);outline:none}input:focus{border-color:#39865c;box-shadow:0 0 0 3px #39865c20}
+    button{border:0;border-radius:11px;padding:12px 17px;font-size:14px;font-weight:800;cursor:pointer;transition:.15s}button:disabled{opacity:.5;cursor:not-allowed}.primary{background:var(--green2);color:white}.danger{background:#fff0ef;color:#a32631;border:1px solid #f1d0ce}.gold{background:var(--gold);color:#47330c}.secondary{background:#edf3ee;color:var(--green)}
+    .row{display:flex;gap:9px;align-items:center}.row input{flex:1;min-width:0}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:17px}
+    .notice{padding:12px 14px;border-radius:11px;background:#edf5ee;color:#24553a;font-size:13px;line-height:1.5;margin:14px 0}.notice.warn{background:#fff5e5;color:#79520d}.notice.error{background:#fff0ef;color:#982c32}
+    .hidden{display:none!important}.employee-list{margin-top:18px;border-top:1px solid #e7eadf}.employee{display:flex;align-items:center;justify-content:space-between;padding:11px 0;border-bottom:1px solid #edf0e9;gap:10px}.employee small{color:var(--muted)}
+    .codebox{background:#f4f5ec;border:1px dashed #b9c7ae;border-radius:13px;padding:14px;margin-top:12px}.code{font:800 22px ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:2px;color:var(--red);overflow-wrap:anywhere}
+    .reveal{margin-top:22px;text-align:center;padding:25px 16px;border-radius:16px;background:linear-gradient(135deg,#fff5dc,#f0f6ed);border:1px solid #ead9ad}.gift{font-size:45px}.partner{font-family:Georgia,serif;font-size:clamp(26px,6vw,38px);font-weight:700;color:var(--red);margin:8px 0}
+    .admin-login{max-width:520px;margin:auto}.footer{text-align:center;color:#718074;font-size:12px;padding:20px}
+    @media(max-width:560px){.row{align-items:stretch;flex-direction:column}.row button{width:100%}.tabs{margin-top:0}.employee{align-items:flex-start}.actions button{flex:1}}
+  </style>
+</head>
+<body>
+<div class="snow"></div>
+<header>
+  <div class="brand">THE HOLIDAY GIFT EXCHANGE</div>
+  <div class="hero">🎄 Secret Santa 🎁</div>
+  <p class="sub">A little mystery. A lot of Christmas magic.</p>
+</header>
+<main>
+  <div class="tabs">
+    <button class="tab active" id="employeeTab" type="button">🎁 Employee</button>
+    <button class="tab" id="adminTab" type="button">🔐 Admin</button>
+  </div>
+
+  <section class="panel" id="employeePanel">
+    <h2>Reveal your Secret Santa partner</h2>
+    <p class="hint">Enter the private code given to you by the organiser. Your assigned partner will be shown only on this screen.</p>
+    <form id="revealForm">
+      <label for="accessCode">Your secret access code</label>
+      <input id="accessCode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. X7K9-M2QP-4R8D" maxlength="32" required>
+      <div class="actions"><button class="primary" id="revealBtn" type="submit">Reveal my partner ✨</button></div>
+    </form>
+    <div id="employeeMessage" aria-live="polite"></div>
+    <div class="reveal hidden" id="partnerReveal">
+      <div class="gift">🎁</div>
+      <div style="color:#526c58;font-size:13px;font-weight:800;letter-spacing:1px">YOU ARE GIFTING</div>
+      <div class="partner" id="partnerName"></div>
+      <div style="font-size:13px;color:#647469">Keep it a secret until the exchange! 🤫</div>
+    </div>
+  </section>
+
+  <section class="panel hidden" id="adminPanel">
+    <div class="admin-login" id="loginArea">
+      <h2>Organiser sign in</h2>
+      <p class="hint">Only the authorised organiser account can manage the employee list and draw.</p>
+      <form id="loginForm">
+        <label for="adminEmail">Admin email</label><input id="adminEmail" type="email" autocomplete="username" required>
+        <label for="adminPassword">Password</label><input id="adminPassword" type="password" autocomplete="current-password" required>
+        <div class="actions"><button class="primary" id="loginBtn" type="submit">Sign in</button></div>
+      </form>
+      <div id="loginMessage" aria-live="polite"></div>
+    </div>
+
+    <div id="adminArea" class="hidden">
+      <div class="row" style="justify-content:space-between">
+        <div><h2>Organiser dashboard</h2><p class="hint" style="margin:4px 0 0">Add the full employee list before drawing.</p></div>
+        <button class="secondary" id="logoutBtn" type="button">Sign out</button>
+      </div>
+      <div class="notice warn">Codes are displayed only once when created. Copy and securely share each code with its employee. The database stores only a hash, so a lost code must be replaced by creating a new exchange.</div>
+      <form id="addForm">
+        <label for="employeeName">Employee name</label>
+        <div class="row"><input id="employeeName" maxlength="100" placeholder="Enter employee full name" required><button class="primary" id="addBtn" type="submit">Add employee</button></div>
+      </form>
+      <div id="newCodeArea" class="hidden codebox" aria-live="polite">
+        <strong>New employee access code — copy it now</strong>
+        <div class="code" id="newCode"></div>
+        <div class="actions"><button class="gold" id="copyCodeBtn" type="button">Copy code</button></div>
+      </div>
+      <div class="employee-list">
+        <div class="row" style="justify-content:space-between;margin-top:17px">
+          <strong>Employee list</strong><span id="employeeCount" style="color:#6b7b70;font-size:13px">0 employees</span>
+        </div>
+        <div id="employeeList"></div>
+      </div>
+      <div class="actions">
+        <button class="primary" id="drawBtn" type="button">🎲 Generate Secret Santa draw</button>
+      </div>
+      <div id="adminMessage" aria-live="polite"></div>
+      <p class="hint" style="margin-top:14px">Generating a new draw replaces the previous assignments. Do this only when the employee list is final.</p>
+    </div>
+  </section>
+  <div class="footer">Made for a little Christmas magic · Keep your access code private</div>
+</main>
+
+<script type="module">
+  import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+  // Replace these two values with your Supabase project details.
+  const SUPABASE_URL = "YOUR_SUPABASE_PROJECT_URL";
+  const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
+  // Create this email as the organiser account in Supabase Authentication.
+  // The admin signs in using username "fwilson" plus that account's password.
+  const ADMIN_LOGIN_EMAIL = "YOUR_ADMIN_EMAIL";
+
+  const configured = !SUPABASE_URL.startsWith("YOUR_") &&
+    !SUPABASE_ANON_KEY.startsWith("YOUR_") &&
+    !ADMIN_LOGIN_EMAIL.startsWith("YOUR_");
+  const supabase = configured ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+  }) : null;
+
+  const $ = id => document.getElementById(id);
+  const say = (id, msg, type="") => { $(id).innerHTML = msg ? `<div class="notice ${type}">${msg}</div>` : ""; };
+  const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const setBusy = (id, busy, label) => { const b=$(id); b.disabled=busy; if(label){if(!b.dataset.original)b.dataset.original=b.textContent;b.textContent=busy?label:b.dataset.original;} };
+  function showTab(which){
+    const admin=which==="admin";
+    $("employeePanel").classList.toggle("hidden",admin); $("adminPanel").classList.toggle("hidden",!admin);
+    $("employeeTab").classList.toggle("active",!admin); $("adminTab").classList.toggle("active",admin);
+  }
+  $("employeeTab").addEventListener("click",()=>showTab("employee"));
+  $("adminTab").addEventListener("click",()=>showTab("admin"));
+
+  async function sha256(text){
+    const bytes = new TextEncoder().encode(text);
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    return [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");
+  }
+  function makeCode(){
+    const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const bytes=new Uint8Array(12); crypto.getRandomValues(bytes);
+    let raw=[...bytes].map(x=>alphabet[x%alphabet.length]).join("");
+    return raw.slice(0,4)+"-"+raw.slice(4,8)+"-"+raw.slice(8,12);
+  }
+  function ready(){
+    if(!configured){say("employeeMessage","Setup is incomplete. Add your Supabase URL and anon key in index.html, then reload.","error");return false;}
+    return true;
+  }
+
+  $("revealForm").addEventListener("submit",async e=>{
+    e.preventDefault(); if(!ready())return;
+    $("partnerReveal").classList.add("hidden"); say("employeeMessage","");
+    const code=$("accessCode").value.trim().toUpperCase().replace(/\s/g,"");
+    if(!/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/.test(code)){
+      say("employeeMessage","Please enter the complete access code in the format XXXX-XXXX-XXXX.","error");return;
+    }
+    setBusy("revealBtn",true,"Checking code…");
+    try{
+      const hash=await sha256(code);
+      const {data,error}=await supabase.rpc("reveal_partner",{p_code_hash:hash});
+      if(error)throw error;
+      const partner=Array.isArray(data)?data[0]:data;
+      if(!partner || !partner.partner_name) throw new Error("This code is not valid, or the organiser has not generated the draw yet.");
+      $("partnerName").textContent=partner.partner_name;
+      $("partnerReveal").classList.remove("hidden");
+      say("employeeMessage","");
+    }catch(err){say("employeeMessage",escapeHtml(err.message||"Unable to reveal your partner. Please try again."),"error");}
+    finally{setBusy("revealBtn",false);}
+  });
+
+  async function refreshAdmin(){
+    const {data,error}=await supabase.rpc("admin_list_employees");
+    if(error)throw error;
+    const employees=data||[];
+    $("employeeCount").textContent=`${employees.length} employee${employees.length===1?"":"s"}`;
+    $("employeeList").innerHTML=employees.length?employees.map((x,i)=>`<div class="employee"><span><strong>${i+1}. ${escapeHtml(x.name)}</strong><br><small>Access code issued</small></span></div>`).join(""):'<p class="hint">No employees added yet.</p>';
+  }
+  async function syncSession(){
+    if(!supabase)return;
+    const {data:{session}}=await supabase.auth.getSession();
+    $("loginArea").classList.toggle("hidden",!!session); $("adminArea").classList.toggle("hidden",!session);
+    if(session){try{await refreshAdmin();}catch(err){say("adminMessage",escapeHtml(err.message),"error");}}
+  }
+  $("loginForm").addEventListener("submit",async e=>{
+    e.preventDefault(); if(!ready())return;
+    setBusy("loginBtn",true,"Signing in…"); say("loginMessage","");
+    try{
+      if($("adminUsername").value.trim() !== "fwilson") throw new Error("Invalid admin username or password.");
+      const {error}=await supabase.auth.signInWithPassword({email:ADMIN_LOGIN_EMAIL,password:$("adminPassword").value});
+      if(error)throw error; await syncSession();
+    }catch(err){say("loginMessage",escapeHtml(err.message),"error");}
+    finally{setBusy("loginBtn",false);}
+  });
+  $("logoutBtn").addEventListener("click",async()=>{await supabase.auth.signOut();await syncSession();});
+  $("addForm").addEventListener("submit",async e=>{
+    e.preventDefault(); if(!ready())return;
+    const name=$("employeeName").value.trim(); if(!name)return;
+    const code=makeCode(); const hash=await sha256(code);
+    setBusy("addBtn",true,"Adding…"); say("adminMessage","");
+    try{
+      const {error}=await supabase.rpc("admin_add_employee",{p_name:name,p_code_hash:hash});
+      if(error)throw error;
+      $("employeeName").value=""; $("newCode").textContent=code; $("newCodeArea").classList.remove("hidden");
+      await refreshAdmin();
+      say("adminMessage","Employee added. Copy and share the access code above now.");
+    }catch(err){say("adminMessage",escapeHtml(err.message),"error");}
+    finally{setBusy("addBtn",false);}
+  });
+  $("copyCodeBtn").addEventListener("click",async()=>{
+    try{await navigator.clipboard.writeText($("newCode").textContent);$("copyCodeBtn").textContent="Copied ✓";setTimeout(()=>$("copyCodeBtn").textContent="Copy code",1600);}
+    catch{say("adminMessage","Clipboard access was blocked. Select and copy the code manually.","warn");}
+  });
+  $("drawBtn").addEventListener("click",async()=>{
+    if(!confirm("Generate the Secret Santa draw now? This replaces any previous assignments."))return;
+    setBusy("drawBtn",true,"Generating draw…");say("adminMessage","");
+    try{
+      const {data,error}=await supabase.rpc("admin_generate_draw");
+      if(error)throw error;
+      say("adminMessage",`Secret Santa draw generated successfully for ${data} employees. Share each employee's access code privately.`);
+    }catch(err){say("adminMessage",escapeHtml(err.message),"error");}
+    finally{setBusy("drawBtn",false);}
+  });
+  if(configured){supabase.auth.onAuthStateChange(()=>{syncSession();});syncSession();}
+  else{say("employeeMessage","Admin setup required: configure Supabase URL and anon key in index.html.","warn");}
+</script>
+</body>
+</html>
